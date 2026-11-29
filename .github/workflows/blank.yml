@@ -4,44 +4,81 @@ name: Build SAFE COPY APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platforms;android-34
-            build-tools;34.0.0
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;34.0.0" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Extract project
+      - name: Extract ZIP
         run: |
           mkdir -p extracted
-          ARCHIVE=$(find . -maxdepth 1 -iname '*.zip' -print -quit)
+          ARCHIVE=$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)
           test -n "$ARCHIVE"
           unzip -oq "$ARCHIVE" -d extracted
-          PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle.kts -print -quit)")
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
+
+      - name: Find Android project
+        run: |
+          SETTINGS=$(find extracted -type f \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          test -f "$PROJECT_DIR/app/build.gradle.kts" || \
+          test -f "$PROJECT_DIR/app/build.gradle"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+        run: |
+          gradle --no-daemon \
+            -p "$PROJECT_DIR" \
+            assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Collect APK
+        run: |
+          mkdir -p artifacts
+          APK=$(find "$PROJECT_DIR" -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)
+          test -n "$APK"
+          cp "$APK" artifacts/SafeCopy.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: SafeCopy-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: SafeCopy-APK
+          path: artifacts/SafeCopy.apk
           if-no-files-found: error
