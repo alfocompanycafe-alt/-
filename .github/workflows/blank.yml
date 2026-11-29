@@ -17,20 +17,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platforms;android-34
+            build-tools;34.0.0
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Extract project
         run: |
-          mkdir extracted
-          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          mkdir -p extracted
+          ARCHIVE=$(find . -maxdepth 1 -iname '*.zip' -print -quit)
           test -n "$ARCHIVE"
-          unzip -q "$ARCHIVE" -d extracted
+          unzip -oq "$ARCHIVE" -d extracted
+          PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle.kts -print -quit)")
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
-        working-directory: extracted/SAFE_COPY/SafeCopy
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
           name: SafeCopy-debug-apk
-          path: extracted/SAFE_COPY/SafeCopy/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
