@@ -34,4 +34,3 @@ jobs:
         with:
           name: SafeCopy-debug-apk
           path: extracted/SAFE_COPY/SafeCopy/app/build/outputs/apk/debug/app-debug.apk
-concurrency:
