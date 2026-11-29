@@ -17,16 +17,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Extract project
+        run: |
+          mkdir extracted
+          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          test -n "$ARCHIVE"
+          unzip -q "$ARCHIVE" -d extracted
 
       - name: Build APK
-        working-directory: SafeCopy
-        run: gradle assembleDebug
+        working-directory: extracted/SAFE_COPY/SafeCopy
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: SafeCopy-debug-apk
-          path: SafeCopy/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/SAFE_COPY/SafeCopy/app/build/outputs/apk/debug/app-debug.apk
+concurrency:
