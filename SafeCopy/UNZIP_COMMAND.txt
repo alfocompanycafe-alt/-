@@ -1,0 +1,5 @@
+Linux / Termux:
+unzip SAFE_COPY_Bluetooth_Upgrade_Full_Source.zip -d SAFE_COPY
+
+Windows PowerShell:
+Expand-Archive -LiteralPath .\SAFE_COPY_Bluetooth_Upgrade_Full_Source.zip -DestinationPath .\SAFE_COPY
